@@ -1,23 +1,33 @@
-import express from "express";
+import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import { authRouter } from "./auth";
 import { usersRouter } from "./users";
 import { notesRouter } from "./notes";
 import { config } from "./config";
 
-const app = express();
+export const app = express();
 
 app.use(express.json());
-app.use(cors({ origin: "*", credentials: true }));
+// CORS middleware with default settings (secure, no credentials)
+// Previously used origin: "*" with credentials: true (invalid and insecure)
+app.use(cors());
 
 app.use("/auth", authRouter);
 app.use("/users", usersRouter);
 app.use("/notes", notesRouter);
 
-app.use((err: any, req: any, res: any, next: any) => {
-  res.status(500).json({ error: err.message, stack: err.stack });
+// Global error handler:
+// - Logs error server-side for debugging
+// - Returns generic message to client (prevents stack trace leakage)
+// - Previously leaked internal file paths and implementation details
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  console.error(err);
+  res.status(500).json({ error: "internal server error" });
 });
 
-app.listen(config.port, () => {
-  console.log(`listening on ${config.port}`);
-});
+// Start server only when run directly (not when imported for testing)
+if (require.main === module) {
+  app.listen(config.port, () => {
+    console.log(`listening on ${config.port}`);
+  });
+}
